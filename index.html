@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Be my Valentine?</title>
+
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+
+  <style>
+    :root{
+      --bg1:#ffd6e7; --bg2:#fff0f7; --card:#ffffffcc;
+      --yes:#ff3b7a; --yesHover:#ff1f68;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; min-height:100svh; display:grid; place-items:center;
+      background: radial-gradient(circle at top, var(--bg2), var(--bg1));
+      font-family: system-ui, -apple-system, Segoe UI, sans-serif;
+      padding:16px; overflow:hidden;
+    }
+    canvas{position:fixed; inset:0; width:100vw; height:100vh; pointer-events:none; z-index:9999;}
+    .card{
+      width:min(720px,92vw);
+      background:var(--card);
+      backdrop-filter: blur(10px);
+      border-radius:22px;
+      box-shadow:0 18px 60px rgba(0,0,0,.15);
+      padding:26px 22px;
+      text-align:center;
+    }
+    h1{font-size:clamp(26px,4vw,42px); margin:10px 0 12px;}
+    .sub{opacity:.75; margin:0 0 18px; font-size:14px;}
+    .meter{
+      width:min(520px,92%); margin:0 auto 14px; text-align:left;
+      background:#fff; border-radius:14px; padding:10px; box-shadow:0 10px 24px rgba(0,0,0,.08);
+    }
+    .barWrap{height:14px; background:#f3f4f6; border-radius:999px; overflow:hidden;}
+    .bar{height:100%; width:0%; background:linear-gradient(90deg,#ff4d7d,#ff1f68); transition:width .25s ease;}
+    .meterRow{display:flex; justify-content:space-between; font-weight:700; margin-bottom:8px;}
+    .excuse{
+      font-size:14px; opacity:.85; margin:10px auto 0; width:min(520px,92%);
+      background:#ffffffaa; border-radius:14px; padding:10px 12px;
+    }
+    .zone{position:relative; width:min(520px,92%); height:140px; margin:10px auto 0; touch-action:none;}
+    button{
+      position:absolute; top:50%; transform:translateY(-50%);
+      padding:16px 24px; font-size:18px; font-weight:900;
+      border:none; border-radius:999px; cursor:pointer;
+      box-shadow:0 10px 24px rgba(0,0,0,.14);
+      user-select:none; -webkit-tap-highlight-color: transparent;
+      transition: transform .12s ease, background .12s ease;
+    }
+    #yes{left:18%; background:var(--yes); color:#fff;}
+    #yes:hover{background:var(--yesHover);}
+    #no{left:62%; background:#e5e7eb; color:#111827;}
+    .result{display:none; margin-top:18px; animation:pop .35s ease;}
+    .result h2{font-size:clamp(30px,4.5vw,46px); margin:10px 0;}
+    @keyframes pop{from{transform:scale(.96);opacity:0}to{transform:scale(1);opacity:1}}
+  </style>
+</head>
+
+<body>
+  <canvas id="c"></canvas>
+
+  <main class="card">
+    <h1 id="q">Will you be my Valentine?</h1>
+    <p class="sub">Try saying “No”… I dare you 😈</p>
+
+    <section class="meter">
+      <div class="meterRow">
+        <span>Chance you say YES</span>
+        <span id="pct">0%</span>
+      </div>
+      <div class="barWrap"><div class="bar" id="bar"></div></div>
+    </section>
+
+    <div class="excuse" id="excuse">Reason for pressing “No”: <b>My finger slipped</b></div>
+
+    <section class="zone" id="zone">
+      <button id="yes">Yes</button>
+      <button id="no">No</button>
+    </section>
+
+    <section class="result" id="result">
+      <h2>YAAAY! 🎉</h2>
+      <p style="margin:0; font-weight:800;">Okay, it’s official. We have a date 💘</p>
+    </section>
+  </main>
+
+  <script>
+    // ---- Customize these ----
+    const yourName = "Idan";
+    const theirName = "____"; // put her name here
+
+    document.getElementById("q").textContent = `${theirName}, will you be ${yourName}'s Valentine?`;
+
+    const excuses = [
+      "My finger slipped",
+      "I was hacked",
+      "I thought it said 'Yes'",
+      "I sneezed",
+      "My cat clicked it",
+      "That was a test… you passed",
+      "I panicked 😭",
+      "Okay fine I’m shy"
+    ];
+
+    // ---- Confetti ----
+    const canvas = document.getElementById("c");
+    function resize(){
+      const dpr = Math.max(1, window.devicePixelRatio || 1);
+      canvas.width = Math.floor(innerWidth * dpr);
+      canvas.height = Math.floor(innerHeight * dpr);
+      canvas.style.width = "100vw";
+      canvas.style.height = "100vh";
+    }
+    resize();
+    addEventListener("resize", resize);
+
+    const conf = confetti.create(canvas, { resize:false, useWorker:true });
+    function blast(){
+      const end = Date.now() + 1400;
+      (function frame(){
+        conf({ particleCount: 10, spread: 90, startVelocity: 45, ticks: 180,
+          origin: { x: Math.random(), y: Math.random()*0.3 }});
+        if(Date.now() < end) requestAnimationFrame(frame);
+      })();
+      setTimeout(()=>conf({particleCount:260, spread:140, startVelocity:60, ticks:220, origin:{x:.5,y:.55}}), 250);
+    }
+
+    // ---- UI logic ----
+    const zone = document.getElementById("zone");
+    const yes = document.getElementById("yes");
+    const no = document.getElementById("no");
+    const bar = document.getElementById("bar");
+    const pct = document.getElementById("pct");
+    const excuseBox = document.getElementById("excuse");
+    const result = document.getElementById("result");
+
+    let chance = 0;
+    let yesScale = 1;
+
+    function clamp(n,min,max){ return Math.max(min, Math.min(max, n)); }
+
+    function updateMeter(add){
+      chance = clamp(chance + add, 0, 100);
+      bar.style.width = chance + "%";
+      pct.textContent = chance + "%";
+      excuseBox.innerHTML = `Reason for pressing “No”: <b>${excuses[Math.floor(Math.random()*excuses.length)]}</b>`;
+
+      yesScale = Math.min(2.2, yesScale + 0.08);
+      yes.style.transform = `translateY(-50%) scale(${yesScale})`;
+
+      if(chance >= 100){
+        win();
+      }
+    }
+
+    function win(){
+      zone.style.display = "none";
+      excuseBox.style.display = "none";
+      result.style.display = "block";
+      resize();
+      blast();
+    }
+
+    // No tries to escape slightly
+    function moveNo(px, py){
+      const z = zone.getBoundingClientRect();
+      const b = no.getBoundingClientRect();
+
+      let dx = (b.left + b.width/2) - px;
+      let dy = (b.top + b.height/2) - py;
+      let mag = Math.hypot(dx, dy) || 1;
+      dx /= mag; dy /= mag;
+
+      let newLeft = (b.left - z.left) + dx * 130;
+      let newTop  = (b.top  - z.top ) + dy * 130;
+
+      newLeft = clamp(newLeft, 0, z.width - b.width);
+      newTop  = clamp(newTop , 0, z.height - b.height);
+
+      no.style.left = newLeft + "px";
+      no.style.top  = newTop  + "px";
+      no.style.transform = "none";
+    }
+
+    zone.addEventListener("pointermove", e=>{
+      const b = no.getBoundingClientRect();
+      const d = Math.hypot((b.left+b.width/2)-e.clientX, (b.top+b.height/2)-e.clientY);
+      if(d < 120) moveNo(e.clientX, e.clientY);
+    });
+
+    no.addEventListener("click", (e)=>{
+      e.preventDefault();
+      updateMeter(14);
+    });
+
+    yes.addEventListener("click", win);
+  </script>
+</body>
+</html>
